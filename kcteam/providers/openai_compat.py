@@ -1,4 +1,4 @@
-"""OpenRouter (Chat Completions) und OpenAI / GPT-Codex (Responses API)."""
+"""OpenRouter und APIMaster (Chat Completions) sowie OpenAI / GPT-Codex (Responses API)."""
 from __future__ import annotations
 
 from .base import Completion, Provider, ProviderError
@@ -47,6 +47,52 @@ class OpenRouterProvider(Provider):
         usage = resp.usage
         if not resp.choices:
             raise ProviderError("OpenRouter: leere Antwort", retryable=True)
+        return Completion(
+            truncated=resp.choices[0].finish_reason == "length",
+            text=resp.choices[0].message.content or "",
+            input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+            output_tokens=getattr(usage, "completion_tokens", 0) or 0,
+            model=model,
+        )
+
+
+class APIMasterProvider(Provider):
+    """APIMaster: OpenAI-kompatibles Gateway (Chat Completions).
+
+    Adresse und Modell stehen in `config.yaml` (`providers.apimaster`), der
+    Schlüssel in `APIMaster_KEY` — ein Modellwechsel ist eine Konfig-Änderung.
+    """
+
+    BASE_URL = "https://apimaster.ai/v1"
+
+    def __init__(self, settings: dict):
+        super().__init__(name="apimaster", settings=settings, required_env=("APIMaster_KEY",))
+        self._client = None
+
+    @property
+    def client(self):
+        if self._client is None:
+            import os
+            from openai import OpenAI
+            self._client = OpenAI(
+                base_url=self.settings.get("base_url") or self.BASE_URL,
+                api_key=os.environ["APIMaster_KEY"],
+                timeout=float(self.settings.get("timeout_s", 600)),
+                max_retries=0)
+        return self._client
+
+    def complete(self, *, system, user, model, web_search=False, meta=None) -> Completion:
+        try:
+            resp = self.client.chat.completions.create(
+                model=model,
+                max_tokens=int((meta or {}).get("max_tokens") or self.settings.get("max_tokens", 16000)),
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise _wrap("APIMaster", exc) from exc
+        if not resp.choices:
+            raise ProviderError("APIMaster: leere Antwort", retryable=True)
+        usage = resp.usage
         return Completion(
             truncated=resp.choices[0].finish_reason == "length",
             text=resp.choices[0].message.content or "",

@@ -129,7 +129,7 @@ def compact_visuals(v: dict | None) -> dict | None:
 
 #: Freiraum, den Aufgabe, Rollenregeln und Antwort-Schema im Inspektor-Auftrag
 #: brauchen — der geprüfte Inhalt allein darf höchstens so gross werden
-#: (Devin-Grenze: 29.500 Zeichen Gesamtvorgabe).
+#: (z. B. eine Grenze der Gesamtvorgabe, die ein Anbieter nennt).
 _INHALT_BUDGET = 20_000
 
 #: Reserve im Inspektions-Auftrag: Wiederholungs-Anhang, Teil-Hinweis und
@@ -166,7 +166,7 @@ class Pipeline:
         self.cfg, self.db, self.run_id, self.log = cfg, db, run_id, log
         self.team = team
         if hasattr(provider, "bind_db"):
-            provider.bind_db(db)   # asynchrone Anbieter (Devin) halten ihre Sessions in der Datenbank
+            provider.bind_db(db)   # asynchrone Anbieter halten ihre Sessions in der Datenbank
         self.agents = AgentRunner(cfg=cfg, provider=provider, db=db, run_id=run_id, karo_spec=karo_spec, team=team)
         self.stats: Counter = Counter()
         self._lock = threading.Lock()

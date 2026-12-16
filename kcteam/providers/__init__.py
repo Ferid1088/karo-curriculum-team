@@ -4,16 +4,15 @@ from __future__ import annotations
 from .anthropic_api import AnthropicAPIProvider
 from .base import Completion, Provider, ProviderError, ProviderPending
 from .claude_token import ClaudeTokenProvider
-from .devin import DevinProvider
 from .mock import MockProvider
-from .openai_compat import OpenAIProvider, OpenRouterProvider
+from .openai_compat import APIMasterProvider, OpenAIProvider, OpenRouterProvider
 
 PROVIDERS = {
     "claude_token": (ClaudeTokenProvider, "Claude-Abo-Token (claude setup-token)"),
     "anthropic_api": (AnthropicAPIProvider, "Claude API (API-Key)"),
     "openrouter": (OpenRouterProvider, "OpenRouter (beliebige Modelle)"),
     "openai": (OpenAIProvider, "OpenAI / GPT-Codex"),
-    "devin": (DevinProvider, "Devin API (asynchron, DEVIN_API_KEY)"),
+    "apimaster": (APIMasterProvider, "APIMaster (OpenAI-kompatibel, APIMaster_KEY)"),
     "mock": (MockProvider, "Testmodus ohne KI (kostenlos)"),
 }
 

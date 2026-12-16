@@ -24,7 +24,7 @@ class ProviderError(RuntimeError):
 class ProviderPending(Exception):
     """Der Anbieter arbeitet noch — der Auftrag wird zurückgestellt, nicht wiederholt.
 
-    Asynchrone Anbieter (Devin) geben sofort eine Session-Kennung zurück und
+    Asynchrone Anbieter geben sofort eine Session-Kennung zurück und
     liefern das Ergebnis erst Minuten später. Diese Ausnahme ist kein Fehler:
     sie verbraucht keinen Auftragsversuch, sondern sagt dem Worker „lege den
     Auftrag zurück und frag mich in `wait_seconds` wieder". Beim nächsten Lauf
@@ -55,7 +55,7 @@ class Provider:
     name: str = "base"
     settings: dict[str, Any] = field(default_factory=dict)
     required_env: tuple[str, ...] = ()
-    #: Erzwingt die API das Antwort-Schema selbst (z. B. Devin mit
+    #: Erzwingt die API das Antwort-Schema selbst (z. B. ein Anbieter mit
     #: `structured_output_schema`)? Dann darf der Prompt die Schema-Kopie
     #: auslassen — bei grossen Vorgaben wie dem Lektionsformat ist die
     #: eingebettete Kopie groesser als der Rest des Auftrags zusammen.

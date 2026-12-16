@@ -600,7 +600,7 @@ def grounding(db, concept_id: str, grade: int, topic: str | None) -> dict:
 
 #: Wie gross die Grundlage fuer den Autor hoechstens werden darf, wenn der
 #: Anbieter keine Grenze veroeffentlicht — nur der Rueckfall. Wo der
-#: Anbieter eine Grenze nennt (Devin: 29.500), wird sie gemessen: der feste
+#: Anbieter eine Grenze nennt, wird sie gemessen: der feste
 #: Teil des Auftrags (Praeambel, Rollenregeln, Format des Abnehmers) ist
 #: schon groesser als dieses Budget, eine Lektion mit vielen
 #: Fehlvorstellungen lag zweimal drüber und wurde dreimal als zu gross

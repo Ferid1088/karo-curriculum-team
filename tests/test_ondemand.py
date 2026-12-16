@@ -401,7 +401,7 @@ def test_verwaiste_sessions_werden_abgelegt(env):
                      VALUES ('t', 'h', '{}'::jsonb, 6, 'ready') RETURNING id""")[0]["id"]
     d.query("""INSERT INTO curriculum.provider_sessions
                   (call_key, provider, session_id, role, entity_id, status)
-               VALUES ('k-orphan', 'devin', 'devin-x', 'inspektor', %s, 'working')""",
+               VALUES ('k-orphan', 'mock', 'session-x', 'inspektor', %s, 'working')""",
             (f"EXP-{eid}",))
     # Eine working-Session eines noch laufenden Exports darf nicht angefasst werden
     eid2 = d.query("""INSERT INTO curriculum.lesson_exports
@@ -409,7 +409,7 @@ def test_verwaiste_sessions_werden_abgelegt(env):
                       VALUES ('t', 'h', '{}'::jsonb, 6, 'running') RETURNING id""")[0]["id"]
     d.query("""INSERT INTO curriculum.provider_sessions
                   (call_key, provider, session_id, role, entity_id, status)
-               VALUES ('k-live', 'devin', 'devin-y', 'inspektor', %s, 'working')""",
+               VALUES ('k-live', 'mock', 'session-y', 'inspektor', %s, 'working')""",
             (f"EXP-{eid2}",))
 
     assert lessons.sweep_orphan_sessions(d) == 1

@@ -303,7 +303,7 @@ class CurriculumAgent:
                 self.log(f"⏸ #{req['id']} wartet auf das Kontingent: {exc}")
                 return False
             except ProviderPending as exc:
-                # Asynchroner Anbieter (Devin) arbeitet noch: zurück in die
+                # Asynchroner Anbieter arbeitet noch: zurück in die
                 # Warteschlange, kein Versuch verbraucht. Beim nächsten Lauf
                 # findet derselbe Aufruf seine Session wieder.
                 self._requeue(req["id"], attempts=req["attempts"] - 1, message=f"wartet: {exc}"[:500])

@@ -34,14 +34,14 @@ def test_keine_funde_bei_gesundem_stand():
 def test_stuck_session_schlaegt_an():
     db = FakeDB(**{
         "WHERE status='working'": [
-            {"call_key": "k", "session_id": "devin-x", "role": "autor",
+            {"call_key": "k", "session_id": "session-x", "role": "autor",
              "entity_id": "K1", "minuten": 400.0}],
         "FROM curriculum.lesson_exports": [{"status": "ready"}] * 5,
         "missing_remote FROM": [{"missing_remote": 0}] * 5,
     })
     funde = alerts.pruefen(db, _cfg(stuck_session_minutes=120))
     assert [f["art"] for f in funde] == ["stuck_session"]
-    assert "devin-x" in funde[0]["text"]
+    assert "session-x" in funde[0]["text"]
     assert "400" in funde[0]["text"]
 
 
@@ -107,7 +107,7 @@ def test_config_laedt_alerts_aus_yaml(tmp_path):
 def test_fehlerklasse_trennt_betrieb_von_inhalt():
     from kcteam.alerts import _fehlerklasse, CONTENT_KLASSEN
     assert _fehlerklasse("claude CLI: You've hit your weekly limit") == "provider_quota"
-    assert _fehlerklasse("Devin API POST /sessions: 401") == "provider_auth"
+    assert _fehlerklasse("APIMaster 401: Invalid API key") == "provider_auth"
     assert _fehlerklasse("Auftrag hat 29708 Zeichen — über der Grenze") == "prompt_too_large"
     assert _fehlerklasse("connection timed out") == "provider_transport"
     assert _fehlerklasse("Die Lektion passt nicht zum Format: ...") == "contract_invalid"

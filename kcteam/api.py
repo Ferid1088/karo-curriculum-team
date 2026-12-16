@@ -229,6 +229,15 @@ def create_app(db: DB | None = None, webhooks: bool = False) -> FastAPI:
         headers = {"Retry-After": str(body["retry_after"])} if code == 202 and body.get("retry_after") else None
         return JSONResponse(body, code, headers=headers)
 
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        """Prometheus-Textformat, nur Zahlen (siehe metriken.py). Ohne Schlüssel,
+        wie /health: der Port ist nur auf diesem Rechner erreichbar."""
+        from fastapi.responses import PlainTextResponse
+        from . import metriken
+        return PlainTextResponse(metriken.render(get_db()),
+                                 media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/health")
     def health():
         try:

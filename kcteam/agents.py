@@ -11,7 +11,7 @@ from typing import Any, Callable, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import kontingent, pause_store
+from . import kontingent, langfuse_trace, pause_store
 from .kontingent import KontingentErschoepft
 from .providers.base import Provider, ProviderError
 
@@ -205,6 +205,12 @@ class AgentRunner:
             except ProviderError as exc:
                 self.db.log_call(self.run_id, role, self.provider.name, model, entity_id, 0, 0,
                                  int((time.time() - started) * 1000), False, str(exc))
+                langfuse_trace.melden(
+                    role=role, provider=self.provider.name, model=model, system=system,
+                    prompt=prompt, text="", tokens_in=0, tokens_out=0,
+                    dauer_ms=int((time.time() - started) * 1000), ok=False,
+                    fehler=str(exc), entity_id=entity_id, run_id=self.run_id,
+                    versuch=(meta or {}).get("attempt"))
                 # Erschoepftes Kontingent ist kein wiederholbarer Fehler: hier
                 # endet der Versuch sofort, fuer alle Prozesse.
                 self._kontingent_merken(str(exc))
@@ -225,6 +231,16 @@ class AgentRunner:
                 if probe:
                     # Der Probeaufruf kam durch — die Schlange laeuft weiter.
                     pause_store.probe_geglueckt(self.db, self.provider.name)
+                langfuse_trace.melden(
+                    role=role, provider=self.provider.name, model=model, system=system,
+                    prompt=prompt, text=getattr(ergebnis, "text", "") or "",
+                    tokens_in=getattr(ergebnis, "input_tokens", 0),
+                    tokens_out=getattr(ergebnis, "output_tokens", 0),
+                    dauer_ms=int((time.time() - started) * 1000),
+                    ok=not getattr(ergebnis, "truncated", False),
+                    fehler="Antwort abgeschnitten" if getattr(ergebnis, "truncated", False) else None,
+                    entity_id=entity_id, run_id=self.run_id,
+                    versuch=(meta or {}).get("attempt"))
                 return ergebnis, started
         raise ProviderError("unerreichbar")  # pragma: no cover
 

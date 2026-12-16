@@ -2,9 +2,9 @@
 # Werte in ${VAR} werden aus Umgebungsvariablen (.env) gelesen.
 
 # Welcher KI-Zugang benutzt wird. Beim interaktiven Start kann man ihn auch wählen.
-# Möglich: claude_token | anthropic_api | openrouter | openai | devin | mock
+# Möglich: claude_token | anthropic_api | openrouter | openai | apimaster | mock
 # KCTEAM_AI_PROVIDER (Umgebung) hat Vorrang vor dieser Zeile.
-provider: ${KCTEAM_PROVIDER:-claude_token}
+provider: ${KCTEAM_PROVIDER:-apimaster}
 
 providers:
   # Claude-Abo-Token (claude setup-token -> CLAUDE_CODE_OAUTH_TOKEN), läuft über die claude CLI
@@ -26,17 +26,13 @@ providers:
   openai:
     default_model: gpt-5-codex
     web_search: true
-  # Devin API (DEVIN_API_KEY) – asynchron: ein Modellaufruf ist eine Devin-
-  # Session; das Ergebnis holt der nächste Worker-Lauf als structured_output.
-  # Ein Auftrag wartet dazwischen in der Warteschlange (kein Versuch verbraucht).
-  devin:
-    default_model: devin              # Devin waehlt sein Modell selbst; nur Kennung fuer Logs
-    base_url: https://api.devin.ai/v1
-    poll_seconds: 300                 # so früh fragt der Worker die Session erneut ab
-    max_session_seconds: 7200         # danach wird die Session aufgegeben
-    timeout_s: 60                     # HTTP-Timeout fuer create/status/message
-    max_session_restarts: 1           # abgelaufene/fehlgeschlagene Session neu starten
-    # max_acu_limit: 20               # optionaler Kostenrahmen pro Devin-Session
+  # APIMaster (APIMaster_KEY) – OpenAI-kompatibles Gateway. Modellwechsel =
+  # nur diese Zeile (oder capabilities/role_models weiter unten).
+  apimaster:
+    default_model: deepseek-v4-flash
+    base_url: https://apimaster.ai/v1
+    max_tokens: 16000
+    timeout_s: 600
   # Offline-Testmodus ohne KI-Kosten
   mock:
     default_model: mock
@@ -78,7 +74,16 @@ capabilities:
     multimodal_high: gpt-5.1
     image_generation: gpt-image-1
   mock: {}
-  devin: {}
+  # Mathe-kritische Arbeit (Rechnungen in Erklärungen, Aufgaben, Rubriken,
+  # Prüfung) -> deepseek-v4-pro; Massenarbeit -> deepseek-v4-flash. Gemessen
+  # auf APIMaster (12 mehrstufige Aufgaben Kl. 6-10, je 2 Läufe): beide 12/12,
+  # pro ist ~3x teurer als flash, aber robuster bei Gleichungssystemen.
+  apimaster:
+    reasoning_xhigh: deepseek-v4-pro
+    reasoning_high: deepseek-v4-pro
+    reasoning_balanced: deepseek-v4-pro
+    writing_high: deepseek-v4-pro
+    high_volume: deepseek-v4-flash
 
 # Tokenbudget je Fabrik-Rolle (PART 17); fehlende Eintraege nehmen die
 # eingebauten Anfangswerte in kcteam/capabilities.py.
@@ -144,7 +149,7 @@ ondemand:
 # entscheiden (Rollback ist eine bewusste Handlung, kein Automatismus).
 alerts:
   # Eine provider_session oder ein Export, die laenger "working"/"queued"
-  # steht, als ein ganzer Devin-Lauf dauern duerfte, steckt vermutlich fest.
+  # steht, als ein ganzer Modelllauf dauern duerfte, steckt vermutlich fest.
   stuck_session_minutes: 150
   pending_export_minutes: 120
   # Verwirft der Import oder die Pruefkette einen Grossteil der Lieferungen,
