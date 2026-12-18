@@ -28,6 +28,7 @@ from .package_schema import (
     VisualKind,
 )
 from .simulate_pkg import simulate_all, simulation_findings
+from .prompttexte import p as _p
 
 # ---------------------------------------------------------------- Stufen und Rollen-Schemas
 
@@ -228,7 +229,7 @@ class Factory:
                              "subject_code": item["subject_code"], "grade": item.get("grade"),
                              "path": item.get("path") or []},
                    "bisheriges_paket": _compact_acc(pkg_acc, stage)}
-        task = f"Baue die Stufe '{stage}' fuer das Thema '{item['title']}' ({item['subject_code']}, Klasse {item.get('grade')})."
+        task = _p("aufgaben.md", "STUFE_BAUEN", stage=stage, titel=item['title'], fach=item['subject_code'], klasse=item.get('grade'))
         if extra_task:
             task += " " + extra_task
         try:

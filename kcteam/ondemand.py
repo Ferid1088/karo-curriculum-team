@@ -26,6 +26,7 @@ from .pipeline import Pipeline, SubjectBlocked
 from .schemas import ConceptGraph, TopicBlock, TopicMatch
 from .sqlite_export import auto_export
 from .subjects import SubjectTeam
+from .prompttexte import p as _p
 
 # ---------------------------------------------------------------- Datenschutz & Urheberrecht
 _PII = [
@@ -599,11 +600,10 @@ class CurriculumAgent:
         first: dict[str, TopicMatch] = {}
 
         def call(fb):
-            return pipe.agents.call("curriculum_agent", "Ordne das Thema vom Arbeitsblatt zu (existing / new / "
-                                    "out_of_scope).", payload, TopicMatch, entity_id=f"REQ-{rid}", feedback=fb,
+            return pipe.agents.call("curriculum_agent", _p("aufgaben.md", "ZUORDNEN"), payload, TopicMatch, entity_id=f"REQ-{rid}", feedback=fb,
                                     stage="match", meta={"request": rid})
 
-        note = (f"Hinweis einer pädagogischen Fachkraft (verbindlich): {req['human_note']}"
+        note = (_p("aufgaben.md", "FACHKRAFT_HINWEIS", text=req['human_note'])
                 if req.get("human_note") else None)
         m = pipe.with_integrator(call, check, "request", f"REQ-{rid}", "match", note)
         if m.decision != "new":
@@ -621,7 +621,7 @@ class CurriculumAgent:
             return {"anfrage": req["topic"],
                     "neuer_block": ({"title": x.new_block.title, "description": x.new_block.description}
                                     if x.new_block else None),
-                    "pruefauftrag": "Prüfe die typische curriculare Klasseneinordnung unabhängig von der Profilklasse; bei unklarer oder unplausibler Einordnung keine Freigabe.",
+                    "pruefauftrag": _p("aufgaben.md", "PRUEFAUFTRAG_KLASSE"),
                     "konzepte": [{"id": c.id, "title": c.title, "description": c.description,
                                   "first_contact_grade": c.first_contact_grade, "target_grade": c.target_grade}
                                  for c in x.concepts]}

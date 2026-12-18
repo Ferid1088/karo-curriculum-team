@@ -15,7 +15,7 @@ from . import kontingent, langfuse_trace, pause_store
 from .kontingent import KontingentErschoepft
 from .providers.base import Provider, ProviderError
 
-PROMPT_DIR = Path(__file__).parent / "prompts"
+from .prompttexte import PROMPT_DIR, ganze_datei, p as _p  # noqa: F401
 T = TypeVar("T", bound=BaseModel)
 
 ROLES = {
@@ -113,8 +113,8 @@ class AgentRunner:
         self._calls = 0
         self._lock = threading.Lock()
         self._prompt_cache: dict[tuple, str] = {}
-        self._common = (PROMPT_DIR / "_common.md").read_text(encoding="utf-8")
-        self._role_prompts = {r: (PROMPT_DIR / f"{r}.md").read_text(encoding="utf-8") for r in ROLES}
+        self._common = ganze_datei("_common.md")
+        self._role_prompts = {r: ganze_datei(f"{r}.md") for r in ROLES}
 
     @property
     def calls(self) -> int:
@@ -147,14 +147,13 @@ class AgentRunner:
             if self.team is not None:
                 parts.append(self.team.section(role))
             if self.karo_spec and role in SPEC_ROLES:
-                parts.append("## Kontext: Karo-Spezifikation (Auszug)\n" + self.karo_spec)
+                parts.append(_p("rahmen.md", "KARO_SPEC_KOPF", spec=self.karo_spec))
             if role == "visual_didaktiker":
                 from .visuals.examples import EXAMPLES
                 sample = {k: EXAMPLES[k] for k in ("fraction_bar", "number_line", "labeled_diagram", "sentence_parts")}
-                parts.append("## Beispiele für Katalog-Darstellungen (Format-Orientierung)\n```json\n"
-                             + compact(sample) + "\n```")
+                parts.append(_p("rahmen.md", "VISUAL_BEISPIELE", beispiele=compact(sample)))
             if not getattr(self.provider, "structured_output_native", False):
-                parts.append("## JSON-Schema deiner Antwort\n```json\n" + compact(schema.model_json_schema()) + "\n```")
+                parts.append(_p("rahmen.md", "SCHEMA_ANTWORT", schema=compact(schema.model_json_schema())))
             self._prompt_cache[key] = "\n\n".join(parts)
         return self._prompt_cache[key]
 
@@ -268,7 +267,7 @@ class AgentRunner:
         if extra_system:
             parts.append(extra_system)
         if not getattr(self.provider, "structured_output_native", False):
-            parts.append("## JSON-Schema deiner Antwort\n```json\n" + compact(json_schema) + "\n```")
+            parts.append(_p("rahmen.md", "SCHEMA_ANTWORT", schema=compact(json_schema)))
         # Bei Providern mit `structured_output_native` wird das Schema als
         # API-Feld erzwungen; die Prompt-Kopie (bei Karos Lektionsformat
         # ~29k Zeichen) wuerde sonst die Vorgaben-Grenze sprengen — jede
@@ -298,13 +297,12 @@ class AgentRunner:
 
     def _call(self, role, task, payload, system, parse, *, entity_id, feedback, web_search, meta, stage):
         stage = stage or ROLE_STAGE.get(role)
-        user = f"## Auftrag\n{task}\n\n## Daten\n```json\n{compact(payload)}\n```"
+        user = _p("rahmen.md", "AUFTRAG_RAHMEN", task=task, daten=compact(payload))
         if feedback:
             # Die Rückmeldung darf den Auftrag nicht ohne Grenze wachsen
             # lassen — ein gesprächiger Inspektor sprengte sonst die
             # Anbietergrenze (EXP-201: 40.876 Zeichen).
-            user += ("\n\n## Rückmeldung, die du vollständig umsetzen musst\n" + feedback[:FEEDBACK_MAX] +
-                     "\n\nGib das vollständige, überarbeitete JSON-Objekt zurück.")
+            user += "\n\n" + _p("rahmen.md", "RUECKMELDUNG", feedback=feedback[:FEEDBACK_MAX])
         model = self.cfg.model_for(self.provider.name, role)
         meta = {**(meta or {}), "role": role, "entity_id": entity_id, "feedback": feedback, "payload": payload}
         budget = self.cfg.token_budget_for(role)
@@ -317,8 +315,7 @@ class AgentRunner:
             self._count()
             prompt = user
             if last_error:
-                prompt += ("\n\n## Deine letzte Antwort war ungültig\n" + last_error[:1500] +
-                           "\nAntworte nur mit gültigem JSON nach Schema.")
+                prompt += "\n\n" + _p("rahmen.md", "UNGUELTIG", fehler=last_error[:1500])
             # Letzte Wache vor dem Versand: die Budget-Rechnung der Auftraggeber
             # modelliert den Auftrag — gemessen wird hier das Echte. Was die
             # Grenze ueberschreitet, wird als lokaler Befund gemeldet, nicht
@@ -341,8 +338,7 @@ class AgentRunner:
             ms = int((time.time() - started) * 1000)
             try:
                 if comp.truncated:
-                    raise ValueError("Die Antwort wurde wegen Längenbegrenzung abgeschnitten. Antworte kompakter: "
-                                     "weniger und kürzere Aufgaben, keine unnötigen Felder.")
+                    raise ValueError(_p("rahmen.md", "ABGESCHNITTEN"))
                 obj = parse(extract_json(comp.text))
             except (ValueError, ValidationError) as exc:
                 last_error = str(exc)

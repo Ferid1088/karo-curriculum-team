@@ -504,7 +504,7 @@ SELECT karo.concept_bundle('MA.BRUECHE.ADD_UNGL');
 - Neue Übungsaufgaben live erzeugen: `difficulty_parameters` + `boundary_items` (`within` = schwierigste erlaubte, `above` = schon zu schwer) als Leitplanken an den Generator geben.
 - Abschluss: `items` mit `kind = 'exit'` – immer genau auf Zielniveau.
 
-Wichtig: Inhalte, die Karo **zur Laufzeit** erzeugt, sollten ebenfalls durch eine schlanke Inspektor-Prüfung gehen. Der Prompt dafür liegt in `kcteam/prompts/kinderrechts_inspektor.md`.
+Wichtig: Inhalte, die Karo **zur Laufzeit** erzeugt, sollten ebenfalls durch eine schlanke Inspektor-Prüfung gehen. Der Prompt dafür liegt in `kcteam/curriculum_prompts/kinderrechts_inspektor.md`.
 
 Als Datei-Alternative: `kcteam export -s Mathematik` schreibt pro Themenblock eine JSON-Datei mit denselben Bundles.
 
@@ -523,7 +523,7 @@ Achtung: Die Tests löschen die Schemas `curriculum`, `karo` und `learner` in di
 
 ## Anpassen
 
-- Rollen-Prompts: `kcteam/prompts/*.md`, der gemeinsame Rahmen steht in `_common.md`
+- Rollen-Prompts: `kcteam/curriculum_prompts/*.md`, der gemeinsame Rahmen steht in `_common.md`
 - Grenzen und Parallelität: `config.yaml` → `pipeline` (u. a. `provider_retries`, `max_retry_wait`, `critic_chunk`)
 - Datenmodell: `kcteam/schemas.py` (Agenten-Ausgaben), `kcteam/sql/*.sql` (Datenbank)
 

@@ -29,6 +29,7 @@ from .providers.base import ProviderPending
 from .integrator import check_calibration, check_diagnostics, check_graph, check_visuals
 from .schemas import (Calibration, ConceptDraft, ConceptGraph, CriticReport, CurriculumMap, Diagnostics,
                       Finding, InspectorVerdict, VisualSet)
+from .prompttexte import p as _p
 
 # Zuordnung der Fundstellen (erstes Pfadsegment) zu den Rollen, die korrigieren
 ROUTE = {
@@ -258,9 +259,7 @@ class Pipeline:
         if entity_type == "concept":
             row = self.db.one("SELECT human_overrides FROM curriculum.concepts WHERE id=%s", (entity_id,))
             overrides = (row or {}).get("human_overrides") or []
-        task = (f"Prüfe den folgenden Inhalt (Station: {stage}) für Kinder der Klassenstufe {grade_hint}. "
-                "Prüfe jedes Feld. Entscheide approved oder rejected und begründe jeden Befund mit Fundstelle und Auflage. "
-                "Fundstellen relativ zu 'inhalt' angeben (z. B. anchor_items[1].prompt).")
+        task = _p("aufgaben.md", "INSPEKTOR_PRUEFEN", stage=stage, grade_hint=grade_hint)
         # Das statische 20k-Budget zaehlt nur den Inhalt — der Auftrag drum
         # herum (System, Aufgabe, Wiederholungs-Anhang) geht mit in die
         # Anbietergrenze. Gemessen, nicht geschaetzt: derselbe Rechenfehler
@@ -277,7 +276,7 @@ class Pipeline:
         abgelehnt = False
         zeilen: list[str] = []
         for nummer, teil in enumerate(teile, 1):
-            hinweis = "" if len(teile) == 1 else f" (Teil {nummer} von {len(teile)} derselben Prüfung)"
+            hinweis = "" if len(teile) == 1 else _p("aufgaben.md", "INSPEKTOR_TEIL", nummer=nummer, anzahl=len(teile))
             v = self.agents.call("kinderrechts_inspektor", task + hinweis,
                                  {"station": stage, "klassenstufe": grade_hint, "inhalt": teil,
                                   "vom_menschen_freigegeben": overrides},
@@ -366,8 +365,8 @@ class Pipeline:
         old_blocks = [{"id": b["id"], "title": b["title"], "grade_min": b["grade_min"], "grade_max": b["grade_max"]}
                       for b in (self.db.blocks(code) if existing else [])]
         self.log(f"→ Curriculum-Analyst erstellt die Themenlandkarte: {subject}, Klasse {span[0]}–{span[1]}")
-        task = (f"Erstelle die Themenlandkarte für das Fach „{subject}“, Klassen {span[0]} bis {span[1]}. "
-                f"Verwende das Fachkürzel {code}" + (" und behalte die IDs bestehender Blöcke bei." if old_blocks else "."))
+        task = _p("aufgaben.md", "THEMENLANDKARTE_MIT_BLOECKEN" if old_blocks else "THEMENLANDKARTE",
+                  subject=subject, von=span[0], bis=span[1], code=code)
         payload = {"fach": subject, "klassen": list(span), "fachkuerzel": code, "bestehende_bloecke": old_blocks}
 
         def check(cmap: CurriculumMap) -> list[str]:
@@ -558,11 +557,10 @@ class Pipeline:
             "bekannte_konzepte_anderer_bloecke": [[c["id"], c["title"], c["target_grade"]] for c in others.values()],
             "aktuelle_struktur": current,
         }
-        task = (f"Zerlege den Themenblock {bid} „{block['title']}“ in Konzepte mit direkten Voraussetzungen."
-                if not current else f"Überarbeite die Struktur des Themenblocks {bid} gemäß Rückmeldung.")
+        task = (_p("aufgaben.md", "KONZEPTE_ZERLEGEN", bid=bid, titel=block['title'])
+                if not current else _p("aufgaben.md", "KONZEPTE_UEBERARBEITEN", bid=bid))
         if keep_approved and current:
-            task += (" Bereits freigegebene Konzepte (status approved) behalten ID, Titel und Klassenstufen; "
-                     "ergänze oder korrigiere nur Kanten und nicht freigegebene Konzepte.")
+            task += _p("aufgaben.md", "KONZEPTE_BEHALTEN")
 
         def produce(fb, _verdict):
             return self.with_integrator(
@@ -629,7 +627,7 @@ class Pipeline:
             payload["bisherige_kalibrierung"] = c["calibration"]
         return self.with_integrator(
             lambda f: self.agents.call("niveau_kalibrierer",
-                                       f"Kalibriere das Konzept {c['id']} für das Zielniveau Klasse {c['target_grade']}.",
+                                       _p("aufgaben.md", "KALIBRIEREN", id=c['id'], klasse=c['target_grade']),
                                        payload, Calibration, entity_id=c["id"], feedback=f, stage="calibration",
                                        meta={"concept": c}),
             lambda cal: check_calibration(c, cal) + self._guard(c, cal), "concept", c["id"], "calibration", fb)
@@ -641,8 +639,7 @@ class Pipeline:
             payload["bisherige_diagnostik"] = c["diagnostics"]
         return self.with_integrator(
             lambda f: self.agents.call("diagnostiker",
-                                       f"Erstelle Fehlvorstellungen, Diagnose- und Abschlussaufgaben für {c['id']} "
-                                       f"(Zielniveau Klasse {c['target_grade']}).",
+                                       _p("aufgaben.md", "DIAGNOSTIK", id=c['id'], klasse=c['target_grade']),
                                        payload, Diagnostics, entity_id=c["id"], feedback=f, stage="diagnostics",
                                        meta={"concept": c}),
             lambda d: check_diagnostics(c, d, self.team.min_auto_checkable if self.team else 2) + self._guard(c, d),
@@ -681,8 +678,7 @@ class Pipeline:
         keys = {m["key"].upper() for m in diag.get("misconceptions", [])}
         return self.with_integrator(
             lambda f: self.agents.call("visual_didaktiker",
-                                       f"Entwirf die visuellen Erklärungen und visuellen Aufgaben für {c['id']} "
-                                       f"(Zielniveau Klasse {c['target_grade']}).",
+                                       _p("aufgaben.md", "VISUALS", id=c['id'], klasse=c['target_grade']),
                                        payload, VisualSet, entity_id=c["id"], feedback=f, stage="visuals",
                                        meta={"concept": c}),
             lambda v: check_visuals(c, v, keys), "concept", c["id"], "visuals", fb)
@@ -766,7 +762,7 @@ class Pipeline:
         issues = []
         for i in range(0, len(fresh), chunk):   # große Blöcke in Portionen, damit der Kontext reicht
             part = fresh[i:i + chunk]
-            report = self.agents.call("kritiker", f"Prüfe den Themenblock {bid} fachlich.",
+            report = self.agents.call("kritiker", _p("aufgaben.md", "KRITIKER", bid=bid),
                                       {"block": {k: block[k] for k in ("id", "title", "grade_min", "grade_max")},
                                        "konzepte": [self._bundle(c, compact=True) for c in part],
                                        "freigegebene_konzepte_kontext": approved},
@@ -924,7 +920,7 @@ class Pipeline:
                 regrade = False
                 if "meta" in targets:
                     draft = self.agents.call(
-                        "fachdidaktiker", f"Überarbeite Titel, Beschreibung und Einordnung des Konzepts {cid}.",
+                        "fachdidaktiker", _p("aufgaben.md", "KONZEPT_META", cid=cid),
                         {"konzept": {k: c.get(k) for k in ("id", "title", "description", "first_contact_grade",
                                                            "target_grade", "varies", "track", "learning_year",
                                                            "cefr")},
